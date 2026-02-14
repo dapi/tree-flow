@@ -18,7 +18,7 @@ pub struct IssueNode {
 
 impl IssueNode {
     pub fn total_count(&self) -> usize {
-        1 + self.children.iter().map(|c| c.total_count()).count()
+        1 + self.children.iter().map(|c| c.total_count()).sum::<usize>()
     }
 
     /// Flatten the tree into a list of (depth, &IssueNode)
