@@ -13,7 +13,9 @@ use ratatui::{
 };
 use tui_tree_widget::{Tree, TreeState};
 
+use crate::github::GitHubClient;
 use crate::model::tree::IssueNode;
+use crate::model::IssueRef;
 use crate::tui::theme;
 use crate::tui::tree_widget::build_tree_items;
 
@@ -21,16 +23,20 @@ pub struct App {
     root: IssueNode,
     tree_state: TreeState<String>,
     should_quit: bool,
+    issue_ref: IssueRef,
+    token: String,
 }
 
 impl App {
-    pub fn new(root: IssueNode) -> Self {
+    pub fn new(root: IssueNode, issue_ref: IssueRef, token: String) -> Self {
         let mut tree_state = TreeState::default();
         tree_state.open(vec![root.number.to_string()]);
         Self {
             root,
             tree_state,
             should_quit: false,
+            issue_ref,
+            token,
         }
     }
 
@@ -90,6 +96,9 @@ impl App {
                     KeyCode::Right | KeyCode::Char('l') | KeyCode::Char(' ') => {
                         self.tree_state.toggle_selected();
                     }
+                    KeyCode::Char('r') => {
+                        self.reload();
+                    }
                     KeyCode::Enter => self.open_selected_in_browser(),
                     KeyCode::Home => {
                         self.tree_state.select_first();
@@ -102,6 +111,27 @@ impl App {
             }
         }
         Ok(())
+    }
+
+    fn reload(&mut self) {
+        let rt = tokio::runtime::Handle::current();
+        let client = GitHubClient::new(self.token.clone());
+        let issue_ref = self.issue_ref.clone();
+
+        match rt.block_on(client.fetch_issue_tree(
+            &issue_ref.owner,
+            &issue_ref.repo,
+            issue_ref.number,
+        )) {
+            Ok(root) => {
+                self.root = root;
+                self.tree_state = TreeState::default();
+                self.tree_state.open(vec![self.root.number.to_string()]);
+            }
+            Err(_) => {
+                // Silently fail — could add status bar later
+            }
+        }
     }
 
     fn open_selected_in_browser(&self) {

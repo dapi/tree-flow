@@ -28,7 +28,7 @@ async fn main() -> Result<()> {
     let token = std::env::var("GITHUB_TOKEN")
         .context("GITHUB_TOKEN environment variable not set. Set it with:\n  export GITHUB_TOKEN=ghp_your_token")?;
 
-    let client = GitHubClient::new(token);
+    let client = GitHubClient::new(token.clone());
 
     eprintln!("Fetching issue tree for {}...", issue_ref);
 
@@ -36,5 +36,5 @@ async fn main() -> Result<()> {
         .fetch_issue_tree(&issue_ref.owner, &issue_ref.repo, issue_ref.number)
         .await?;
 
-    App::new(root).run()
+    App::new(root, issue_ref, token).run()
 }
