@@ -18,6 +18,27 @@ struct Cli {
     issue: String,
 }
 
+fn resolve_token() -> Option<String> {
+    if let Ok(token) = std::env::var("GITHUB_TOKEN") {
+        return Some(token);
+    }
+
+    let output = Command::new("gh")
+        .args(["auth", "token"])
+        .output()
+        .ok()?;
+
+    if !output.status.success() {
+        return None;
+    }
+
+    let token = String::from_utf8(output.stdout).ok()?.trim().to_string();
+    if token.is_empty() {
+        return None;
+    }
+    Some(token)
+}
+
 fn detect_repo_from_git() -> Option<(String, String)> {
     let output = Command::new("git")
         .args(["remote", "get-url", "origin"])
@@ -64,8 +85,8 @@ async fn main() -> Result<()> {
             .map_err(|e: String| anyhow::anyhow!(e))?
     };
 
-    let token = std::env::var("GITHUB_TOKEN")
-        .context("GITHUB_TOKEN environment variable not set. Set it with:\n  export GITHUB_TOKEN=ghp_your_token")?;
+    let token = resolve_token()
+        .context("GitHub token not found. Either:\n  export GITHUB_TOKEN=ghp_your_token\n  or: gh auth login")?;
 
     let client = GitHubClient::new(token.clone());
 
